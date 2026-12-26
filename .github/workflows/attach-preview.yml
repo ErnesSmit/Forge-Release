@@ -21,16 +21,29 @@ jobs:
       ASSET: Forge-1.0.0-rc.3-win-x64.zip
       SHA256: 6387555a8e6fb1152df61c6e4a41aa144594aeec0466675ffad4273b302f1632
     steps:
-      - name: Verify the approved archive and attach it to the empty draft
+      - name: Check the approved ZIP from this commit
         shell: bash
         run: |
           set -euo pipefail
-          cd "$RUNNER_TEMP"
-          gh api "repos/$GITHUB_REPOSITORY/contents/packages/$ASSET?ref=$GITHUB_SHA" \
-            -H 'Accept: application/vnd.github.raw+json' > "$ASSET"
-          printf '%s  %s\n' "$SHA256" "$ASSET" | sha256sum --check
-          draft="repos/$GITHUB_REPOSITORY/releases/498435696"
-          gh api "$draft" | jq -e '.draft and .prerelease and .tag_name == "v1.0.0-rc.3" and (.assets | length == 0)'
-          gh release upload v1.0.0-rc.3 "$ASSET" --repo "$GITHUB_REPOSITORY"
-          gh api "$draft" | jq -e --arg hash "sha256:$SHA256" --arg name "$ASSET" \
-            '.draft and (.assets | length == 1) and .assets[0].name == $name and .assets[0].digest == $hash'
+          curl --fail --location --silent --show-error --retry 2 --max-time 120 \
+            "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/$GITHUB_SHA/packages/$ASSET" \
+            --output "$RUNNER_TEMP/$ASSET"
+          printf '%s  %s\n' "$SHA256" "$RUNNER_TEMP/$ASSET" | sha256sum --check
+      - name: Confirm the empty draft
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/releases/498435696" | \
+            jq -e '.draft and .prerelease and .tag_name == "v1.0.0-rc.3" and (.assets | length == 0)'
+      - name: Attach only the reviewed file
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh release upload v1.0.0-rc.3 "$RUNNER_TEMP/$ASSET" --repo "$GITHUB_REPOSITORY"
+      - name: Verify the stored SHA-256 and draft state
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/releases/498435696" | \
+            jq -e --arg hash "sha256:$SHA256" --arg name "$ASSET" \
+              '.draft and (.assets | length == 1) and .assets[0].name == $name and .assets[0].digest == $hash'
