@@ -37,10 +37,10 @@ The source review can identify likely causes. Inspect its evidence before acting
 
 WinGet 1.30.320 can remove Forge and leave the deleted package folder on your user PATH. This applies to a WinGet installation. Extracting the portable ZIP does not change PATH.
 
-1. Before uninstalling, run `Get-Command forge.exe -All`. Record the folder containing the Forge executable under `%LOCALAPPDATA%\Microsoft\WinGet\Packages\Adapt.Forge_…`. If there are multiple matches, identify the right copy first.
+1. Before uninstalling, run `Get-Command forge.exe -All | Select-Object -ExpandProperty Source`. Record the folder containing the Forge executable under `%LOCALAPPDATA%\Microsoft\WinGet\Packages\Adapt.Forge_…`. If there are multiple matches, identify the right copy first.
 2. For a catalog installation, run `winget uninstall --id Adapt.Forge --exact --source winget`. Wait for success and confirm the recorded folder no longer exists.
 3. Open **Edit environment variables for your account** in Windows. Under **User variables**, select **Path** and choose **Edit**. If the exact deleted folder is still listed, remove just that entry. Leave shared WinGet folders, other versions and the system PATH alone. If you cannot confirm the match, stop here.
-4. Close and reopen PowerShell. Use `Get-Command forge.exe -All -ErrorAction SilentlyContinue` to check that the removed copy is gone.
+4. Close and reopen PowerShell. Check that `[Environment]::GetEnvironmentVariable('Path', 'User') -split ';'` no longer lists the deleted folder. Use `Get-Command forge.exe -All -ErrorAction SilentlyContinue` to check that the removed copy is gone.
 
 ## Evaluation terms
 
